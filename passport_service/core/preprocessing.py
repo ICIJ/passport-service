@@ -132,24 +132,47 @@ def preprocess_doc(
 
 
 @lru_cache(maxsize=1000)
-def hash_filepath(filepath: Path) -> str:
-    return hashlib.md5(str(filepath).encode()).hexdigest()
+def hash_filepath(filepath: Path, size: int | None = None) -> str:
+    hashed = hashlib.md5(str(filepath).encode()).hexdigest()
+    return hashed[:size]
 
 
 def make_page_filename(parent_doc: Path, page: int) -> str:
-    parent_hash = hash_filepath(parent_doc)
+    parent_hash = hash_filepath(parent_doc, size=12)
     filename_without_ext, ext = os.path.splitext(parent_doc.name)
     if ext:
         ext = ext[1:]
-    return f"{parent_hash}_{filename_without_ext}_{ext}_page_{page}{PNG_EXT}"
+    prefix = f"{parent_hash}_"
+    suffix = f"_{ext}_page_{page}{PNG_EXT}"
+    unsafe_name = f"{prefix}{filename_without_ext}{suffix}"
+    offset = len(prefix.encode()) + len(suffix.encode())
+    candidate_path = parent_doc / unsafe_name
+    safe_file_name = _safe_name(candidate_path, offset)
+    return f"{prefix}{safe_file_name}{suffix}"
+
+
+def _safe_name(path: Path, offset: int, *, hash_size: int = 12) -> str:
+    max_size = os.pathconf(path.parent, "PC_NAME_MAX") - offset
+    as_bytes = path.name.encode()
+    if len(as_bytes) <= max_size:
+        return path.name
+    digest = hashlib.sha256(as_bytes).hexdigest()[:hash_size]
+    keep = offset - len(digest) - 1
+    return as_bytes[:keep].decode("utf-8", "ignore") + "_" + digest
 
 
 def make_pdf_filename(source_path: Path) -> str:
-    parent_hash = hash_filepath(source_path)
+    parent_hash = hash_filepath(source_path, size=12)
     filename_without_ext, ext = os.path.splitext(source_path.name)
     if ext:
         ext = ext[1:]
-    return f"{parent_hash}_{filename_without_ext}_{ext}_converted{PDF_EXT}"
+    prefix = f"{parent_hash}_"
+    suffix = f"_{ext}_converted{PDF_EXT}"
+    unsafe_name = f"{prefix}{filename_without_ext}{suffix}"
+    offset = len(prefix.encode()) + len(suffix.encode())
+    candidate_path = source_path / unsafe_name
+    safe_file_name = _safe_name(candidate_path, offset)
+    return safe_file_name
 
 
 def process_pdf(
