@@ -313,7 +313,14 @@ def process_image(
 def save_rgb_image(im: Image, page_path: Path) -> None:
     if im.mode != "RGB":
         im = im.convert("RGB")
-    im.save(page_path, PIL_PNG)
+    # We convert image to RGB with no alpha (no RGBA) so transparency is not supported,
+    # if it's set the save will fail
+    transparency = getattr(im, "encoderinfo", dict()).get(
+        "transparency", getattr(im, "info", dict()).get("transparency")
+    )
+    if isinstance(transparency, int):
+        transparency = None
+    im.save(page_path, PIL_PNG, transparency=transparency)
 
 
 def should_convert_to_pdf(ext: str) -> bool:

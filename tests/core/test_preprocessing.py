@@ -11,6 +11,7 @@ from passport_service.core.preprocessing import (
     make_page_filename,
     make_pdf_filename,
     preprocess_docs,
+    save_rgb_image,
 )
 from passport_service.objects import DocMetadata
 from tests import TEST_DATA_DIR, TEST_DIR
@@ -88,3 +89,13 @@ def test_long_make_pdf_filename(tmpdir: Path) -> None:
 
     short_enough = test_dir / make_pdf_filename(parent_doc)
     short_enough.write_text("test")
+
+
+def test_save_corrupted_transparency_rgb_image(tmpdir: Path) -> None:
+    # Given
+    output_path = Path(tmpdir) / "im.png"
+    im_path = TEST_DATA_DIR / "passports" / "not_a_passport.jpg"
+    corrupted = Image.open(im_path)
+    corrupted.info["transparency"] = 1
+    # When
+    save_rgb_image(corrupted, output_path)
